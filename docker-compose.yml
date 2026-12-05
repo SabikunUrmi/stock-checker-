@@ -1,0 +1,36 @@
+# Local/production-like stack: PostgreSQL (with pgvector) + the app serving API, MCP and the web UI.
+#   cp .env.example .env   # set POSTGRES_PASSWORD, JWT_SECRET_KEY (and GEMINI_API_KEY / HF_TOKEN for AI features)
+#   docker compose up --build
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pharma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: pharmastock
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharma -d pharmastock"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://pharma:${POSTGRES_PASSWORD}@db:5432/pharmastock
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (python -c "import secrets; print(secrets.token_urlsafe(48))")}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      HF_TOKEN: ${HF_TOKEN:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-google/embeddinggemma-300m}
+    ports: ["8000:8000"]
+
+volumes:
+  pgdata:

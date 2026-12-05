@@ -1,0 +1,32 @@
+# Render Blueprint: one Docker web service (API + MCP + web UI) and a managed PostgreSQL (pgvector available).
+# Secrets marked sync:false are entered once in the Render dashboard; they are never stored in git.
+databases:
+  - name: pharmastock-db
+    plan: basic-256mb
+    databaseName: pharmastock
+    user: pharma
+
+services:
+  - type: web
+    name: pharmastock-ai
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL            # postgresql:// is converted to the asyncpg driver automatically
+        fromDatabase: {name: pharmastock-db, property: connectionString}
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_EXPIRE_MINUTES
+        value: "60"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: HF_TOKEN
+        sync: false
+      - key: EMBEDDING_MODEL
+        value: google/embeddinggemma-300m
